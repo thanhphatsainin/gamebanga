@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò Chơi Bắn Gà Arcade</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Sử dụng font pixel/arcade để có cảm giác cổ điển */
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        body {
+            background-color: #0d1a26; /* Nền tối */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            font-family: 'Press Start 2P', cursive;
+        }
+
+        .game-wrapper {
+            background-color: #000;
+            border: 8px solid #f9f871; /* Viền vàng neon */
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(255, 255, 0, 0.7);
+            padding: 10px;
+            text-align: center;
+            /* Giúp wrapper chiếm tối đa 95% chiều rộng màn hình mobile */
+            max-width: 95vw; 
+        }
+
+        #gameCanvas {
+            display: block;
+            background-color: #010114; /* Nền không gian tối */
+            cursor: none; /* Ẩn con trỏ mặc định */
+            width: 100%; /* Đảm bảo canvas thích ứng với kích thước container */
+            height: auto;
+        }
+        
+        .ui-panel {
+            color: #f9f871;
+            padding: 10px 0;
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+        }
+        
+        .ui-panel div {
+            flex-grow: 1;
+        }
+        
+        #powerupStatus {
+             color: #ff3c74; /* Màu hồng neon cho trạng thái Power-up */
+             text-shadow: 0 0 5px #ff3c74;
+             font-size: 10px;
+        }
+
+        /* Nút BẮT ĐẦU/CHƠI LẠI */
+        .game-button {
+            background-color: #ff3c74; /* Màu hồng neon */
+            color: white;
+            border: 2px solid #ff005c;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: background-color 0.1s;
+            font-family: 'Press Start 2P', cursive;
+            margin-top: 10px;
+            box-shadow: 0 4px #ff005c;
+        }
+
+        .game-button:hover {
+            background-color: #ff5e92;
+        }
+        
+        .game-button:active {
+            box-shadow: none;
+            transform: translateY(4px);
+        }
+
+        /* Modal tùy chỉnh (thay thế alert) */
+        .modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            border-radius: 8px;
+        }
+
+        .modal-content {
+            background-color: #1a1a1a;
+            color: #f9f871;
+            padding: 30px;
+            border: 4px solid #f9f871;
+            border-radius: 10px;
+            text-align: center;
+            box-shadow: 0 0 20px #f9f871;
+            font-size: 14px;
+        }
+        .modal-content h2 {
+            font-size: 24px;
+            margin-bottom: 15px;
+            color: #ff3c74;
+            text-shadow: 0 0 5px #ff3c74;
+        }
+
+        /* MOBILE CONTROLS STYLING */
+        .mobile-controls {
+            display: flex;
+            justify-content: space-around; /* Căn giữa */
+            align-items: center;
+            padding: 10px 0;
+            user-select: none; 
+            -webkit-user-select: none;
+            touch-action: manipulation; 
+        }
+        
+        .control-button {
+            background-color: #00ffc8; /* Xanh ngọc */
+            color: #000;
+            font-size: 14px;
+            padding: 15px 25px;
+            border-radius: 8px;
+            font-family: 'Press Start 2P', cursive;
+            transition: background-color 0.1s;
+            box-shadow: 0 4px #00a080;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .control-button:active {
+            box-shadow: none;
+            transform: translateY(4px);
+            background-color: #00e0a0;
+        }
+
+        /* Nút Bắn bị loại bỏ hoặc làm nhỏ lại vì có auto-fire */
+        #btnFire {
+            /* Ẩn nút bắn vì đã có auto-fire */
+            display: none; 
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-wrapper relative">
+    <div class="ui-panel">
+        <div>ĐIỂM: <span id="scoreDisplay">0</span></div>
+        <div class="text-center">MẠNG: <span id="livesDisplay">100</span></div>
+        <div class="text-right">CẤP ĐỘ: <span id="levelDisplay">1</span></div>
+    </div>
+    <div class="ui-panel -mt-4 mb-2 justify-center">
+        <div id="powerupStatus" class="text-center"></div>
+    </div>
+    <canvas id="gameCanvas" width="600" height="650"></canvas>
+    
+    <!-- MOBILE CONTROLS (Chỉ còn Trái/Phải vì có Auto-fire) -->
+    <div class="mobile-controls">
+        <button id="btnLeft" class="control-button w-1/4">
+            <!-- Sử dụng SVG cho mũi tên trái -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        </button>
+        <!-- Nút Bắn bị ẩn/loại bỏ do auto-fire -->
+        <button id="btnFire" class="control-button w-1/3">BẮN</button> 
+        <button id="btnRight" class="control-button w-1/4">
+            <!-- Sử dụng SVG cho mũi tên phải -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+        </button>
+    </div>
+
+    <!-- Modal Game Over/Bắt đầu -->
+    <div id="statusModal" class="modal">
+        <div class="modal-content">
+            <h2 id="modalTitle">BẮN GÀ ARCADE</h2>
+            <p id="modalMessage" class="mb-5" style="font-family: Inter, sans-serif;">
+                Sử dụng các phím A/D (máy tính) hoặc **các nút ảo** (di động) để di chuyển. <br>
+                **Pháo sẽ tự động bắn.** <br>
+                Mục tiêu: Bảo vệ Trái Đất khỏi đội quân gà ngoài không gian!
+            </p>
+            <button id="startButton" class="game-button">BẮT ĐẦU CHƠI</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const WIDTH = canvas.width;
+    const HEIGHT = canvas.height; 
+
+    // --- GAME STATE ---
+    const GAME_STATE = {
+        READY: 'READY',
+        RUNNING: 'RUNNING',
+        GAME_OVER: 'GAME_OVER'
+    };
+    let currentState = GAME_STATE.READY;
+
+    // --- CÁC BIẾN TRÒ CHƠI ---
+    let score = 0;
+    let lives = 100; // Đã tăng từ 10 lên 100
+    let level = 1;
+
+    // Các mảng chứa đối tượng
+    let bullets = [];
+    let enemies = []; // Gà
+    let enemyBullets = []; // Trứng Gà (Enemy projectile)
+    let powerUps = []; // Vật phẩm tăng sức mạnh
+
+    // Cấu hình game
+    const PLAYER_FIRE_RATE = 150; // Tốc độ bắn (ms) - Đạn sẽ bắn tự động theo tốc độ này
+    let lastPlayerFireTime = 0;
+    let enemySpawnRate = 120; // Số khung hình (frames) giữa các lần spawn
+
+    // --- PLAYER (PHÁO) ---
+    const player = {
+        x: WIDTH / 2,
+        y: HEIGHT - 50, 
+        width: 40,
+        height: 40,
+        speed: 7,
+        invulnerable: false, // Trạng thái miễn nhiễm
+        invulDuration: 1500, // Thời gian miễn nhiễm (1.5s)
+        invulStartTime: 0,   // Thời điểm bắt đầu miễn nhiễm
+        
+        // Sử dụng biến đếm số đường đạn
+        bulletCount: 1,      // 1: cơ bản, +2 mỗi lần Power-up
+        powerUpDuration: 10000, // 10s cho mỗi lần nhặt
+        powerUpEndTime: 0,   // Thời điểm kết thúc Power-up
+        
+        draw: function() {
+            // Hiệu ứng nhấp nháy khi miễn nhiễm
+            if (this.invulnerable && frames % 10 < 5) {
+                return; 
+            }
+            
+            // Đổi màu pháo khi đang có power-up (bulletCount > 1)
+            ctx.fillStyle = this.bulletCount > 1 ? '#ff00c8' : '#f9f871'; // Màu hồng khi có Power-up
+            
+            // Thân pháo
+            ctx.fillRect(this.x - this.width / 2, this.y, this.width, this.height);
+            // Nòng pháo
+            ctx.fillRect(this.x - 5, this.y - 15, 10, 15);
+        },
+        move: function() {
+            // Di chuyển
+            if (keys.left.pressed) this.x -= this.speed;
+            if (keys.right.pressed) this.x += this.speed;
+
+            // Giới hạn trong canvas
+            if (this.x < this.width / 2) this.x = this.width / 2;
+            if (this.x > WIDTH - this.width / 2) this.x = WIDTH - this.width / 2;
+        },
+        fire: function() {
+            const now = Date.now();
+            // Kiểm tra tốc độ bắn
+            if (now - lastPlayerFireTime > PLAYER_FIRE_RATE) {
+                
+                // Logic bắn đạn linh hoạt theo bulletCount
+                const count = this.bulletCount;
+                
+                if (count === 1) {
+                    // Bắn đơn (Viên giữa, luôn có)
+                    bullets.push(new Bullet(this.x, this.y - 15, 0, -10, '#00ffc8', 4, 15));
+                } else {
+                    // Logic bắn đa đường đạn (Multi-shot)
+                    const baseVy = -10;
+                    const maxAngle = Math.min(60, 20 + count * 5); 
+                    const angleStep = maxAngle / (count - 1); 
+                    const startAngle = -maxAngle / 2;
+
+                    for (let i = 0; i < count; i++) {
+                        const currentAngleDeg = startAngle + i * angleStep;
+                        const currentAngleRad = currentAngleDeg * (Math.PI / 180);
+                        
+                        const vx = baseVy * Math.sin(currentAngleRad);
+                        const vy = baseVy * Math.cos(currentAngleRad);
+
+                        bullets.push(new Bullet(
+                            this.x, 
+                            this.y - 15, 
+                            vx * -1, 
+                            vy, 
+                            '#ff3c74', 
+                            4, 
+                            15
+                        ));
+                    }
+                }
+                
+                lastPlayerFireTime = now;
+            }
+        },
+        // Phương thức kích hoạt/gia hạn PowerUp
+        activatePowerUp: function() {
+            // Tăng số lượng đường đạn
+            this.bulletCount += 2; 
+            
+            // Gia hạn hoặc bắt đầu đếm ngược
+            const now = Date.now();
+            if (this.powerUpEndTime < now) {
+                // Nếu Power-up đã hết, bắt đầu lại
+                this.powerUpEndTime = now + this.powerUpDuration;
+            } else {
+                // Nếu Power-up đang chạy, cộng dồn thêm thời gian
+                this.powerUpEndTime += this.powerUpDuration;
+            }
+        }
+    };
+
+    // --- BULLET CLASS ---
+    class Bullet {
+        constructor(x, y, vx, vy, color, width, height) {
+            this.x = x;
+            this.y = y;
+            this.vx = vx;
+            this.vy = vy;
+            this.color = color;
+            this.width = width;
+            this.height = height;
+            this.isEnemy = vy > 0; // Đạn của gà sẽ rơi xuống
+        }
+
+        draw() {
+            // Đạn được vẽ từ tâm (x, y)
+            ctx.fillStyle = this.color;
+            ctx.fillRect(this.x - this.width / 2, this.y - this.height / 2, this.width, this.height);
+        }
+
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+        }
+
+        // Kiểm tra xem đạn có ra khỏi màn hình không
+        isOffScreen() {
+            return this.y < 0 || this.y > HEIGHT;
+        }
+    }
+
+    // --- CHICKEN (ENEMY) CLASS ---
+    class Chicken {
+        constructor(x, y, hp, scoreValue) {
+            this.x = x;
+            this.y = y;
+            this.width = 30;
+            this.height = 30;
+            this.hp = hp; // Health points
+            this.maxHp = hp;
+            // Tốc độ di chuyển ngang (Giảm nhẹ ở cấp 1 để dễ chơi hơn)
+            this.vx = (Math.random() > 0.5 ? 1 : -1) * 0.4 * (1 + level * 0.2); 
+            this.vy = 0; // Gà không tự rơi
+            this.fireDelay = 1000 + Math.random() * 2000; // ms
+            this.lastFireTime = Date.now() + Math.random() * 2000;
+        }
+
+        draw() {
+            // Hiệu ứng nhấp nháy khi bị bắn
+            const damageFactor = 1 - (this.hp / this.maxHp);
+            const opacity = 1 - damageFactor * 0.5; // Giảm độ mờ tối đa 50% khi bị damage
+
+            ctx.globalAlpha = opacity;
+            
+            // Vẽ Gà (sử dụng Emoji) - Emoji có xu hướng đặt tâm gần (x, y)
+            ctx.font = '30px Arial';
+            ctx.fillText('🐔', this.x - 15, this.y + 10);
+            
+            ctx.globalAlpha = 1.0;
+            
+            // Vẽ thanh máu (HP Bar)
+            const hpWidth = this.width;
+            const hpHeight = 3;
+            ctx.fillStyle = '#ff0000'; // Đỏ (thiệt hại)
+            ctx.fillRect(this.x - hpWidth / 2, this.y - 20, hpWidth, hpHeight);
+            
+            ctx.fillStyle = '#00ff00'; // Xanh lá (máu còn lại)
+            ctx.fillRect(this.x - hpWidth / 2, this.y - 20, hpWidth * (this.hp / this.maxHp), hpHeight);
+        }
+
+        update() {
+            this.x += this.vx;
+            this.y += this.vy;
+
+            // Xử lý di chuyển ngang (sóng)
+            if (this.x < 15 || this.x > WIDTH - 15) {
+                this.vx *= -1; // Đảo chiều ngang
+                // Giảm tốc độ rơi của gà
+                this.y += 5; 
+            }
+
+            // Gà bắn (thả trứng)
+            // Thời gian bắn của gà được điều chỉnh theo cấp độ để giảm độ khó ban đầu
+            if (Date.now() - this.lastFireTime > this.fireDelay / (1 + level * 0.05)) { 
+                // Tạo đạn (trứng gà)
+                const egg = new Bullet(this.x, this.y + 15, 0, 5, '#ffa500', 8, 8); // Màu cam (trứng)
+                enemyBullets.push(egg);
+                this.lastFireTime = Date.now();
+                this.fireDelay = 1000 + Math.random() * 2000; // Thiết lập lại thời gian bắn ngẫu nhiên
+            }
+        }
+    }
+    
+    // --- POWER-UP CLASS ---
+    class PowerUp {
+        constructor(x, y) {
+            this.x = x;
+            this.y = y;
+            this.width = 20;
+            this.height = 20;
+            this.vy = 2; // Tốc độ rơi xuống
+            this.type = 'MultiShot'; // Loại power-up (luôn là tăng đường đạn)
+        }
+
+        draw() {
+            ctx.fillStyle = '#00ffc8'; // Màu xanh ngọc bắt mắt
+            ctx.strokeStyle = '#ff3c74'; // Viền hồng
+            ctx.lineWidth = 2;
+            
+            // Vẽ hình kim cương/ngôi sao 4 cánh (đại diện cho Power)
+            ctx.beginPath();
+            ctx.moveTo(this.x, this.y - this.height / 2);
+            ctx.lineTo(this.x + this.width / 2, this.y);
+            ctx.lineTo(this.x, this.y + this.height / 2);
+            ctx.lineTo(this.x - this.width / 2, this.y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            
+            // Ký hiệu "+2"
+            ctx.font = '10px Press Start 2P';
+            ctx.fillStyle = '#000';
+            ctx.textAlign = 'center';
+            ctx.fillText('+2', this.x, this.y + 4); 
+            ctx.textAlign = 'left'; // Reset về mặc định
+        }
+
+        update() {
+            this.y += this.vy;
+        }
+
+        isOffScreen() {
+            return this.y > HEIGHT;
+        }
+    }
+
+    // --- INPUT HANDLING ---
+    const keys = {
+        left: { pressed: false },
+        right: { pressed: false },
+        // Loại bỏ keys.space.pressed vì đã có auto-fire
+    };
+
+    // 1. Keyboard Listeners (dành cho Desktop)
+    window.addEventListener('keydown', (e) => {
+        if (currentState !== GAME_STATE.RUNNING) return;
+        switch (e.code) {
+            case 'KeyA':
+            case 'ArrowLeft':
+                keys.left.pressed = true;
+                break;
+            case 'KeyD':
+            case 'ArrowRight':
+                keys.right.pressed = true;
+                break;
+             // Loại bỏ lắng nghe nút Space
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        switch (e.code) {
+            case 'KeyA':
+            case 'ArrowLeft':
+                keys.left.pressed = false;
+                break;
+            case 'KeyD':
+            case 'ArrowRight':
+                keys.right.pressed = false;
+                break;
+             // Loại bỏ lắng nghe nút Space
+        }
+    });
+    
+    // 2. Mobile Touch Listeners (DÀNH CHO ĐIỆN THOẠI)
+    
+    // Lấy các nút điều khiển
+    const mobileControls = {
+        btnLeft: document.getElementById('btnLeft'),
+        btnRight: document.getElementById('btnRight'),
+        // Nút bắn bị loại bỏ khỏi logic điều khiển
+    };
+    
+    // Hàm xử lý khi chạm vào nút
+    function handleTouchStart(e, keyName) {
+        if (currentState !== GAME_STATE.RUNNING) return;
+        e.preventDefault(); 
+        
+        // Không cần xử lý fire vì đã có auto-fire
+        keys[keyName].pressed = true;
+    }
+
+    // Hàm xử lý khi nhả chạm
+    function handleTouchEnd(e, keyName) {
+        e.preventDefault();
+        keys[keyName].pressed = false;
+    }
+    
+    // Gán sự kiện cho các nút điều khiển
+    if (mobileControls.btnLeft && mobileControls.btnRight) {
+        // Nút Trái
+        mobileControls.btnLeft.addEventListener('touchstart', (e) => handleTouchStart(e, 'left'));
+        mobileControls.btnLeft.addEventListener('touchend', (e) => handleTouchEnd(e, 'left'));
+        // Nút Phải
+        mobileControls.btnRight.addEventListener('touchstart', (e) => handleTouchStart(e, 'right'));
+        mobileControls.btnRight.addEventListener('touchend', (e) => handleTouchEnd(e, 'right'));
+        
+        // Ngăn chặn chuột (cho trình duyệt mô phỏng touch)
+        mobileControls.btnLeft.addEventListener('mousedown', (e) => handleTouchStart(e, 'left'));
+        mobileControls.btnLeft.addEventListener('mouseup', (e) => handleTouchEnd(e, 'left'));
+        mobileControls.btnRight.addEventListener('mousedown', (e) => handleTouchStart(e, 'right'));
+        mobileControls.btnRight.addEventListener('mouseup', (e) => handleTouchEnd(e, 'right'));
+    }
+
+
+    // --- GAME LOGIC FUNCTIONS ---
+
+    let frames = 0;
+
+    function spawnChickens() {
+        if (frames % enemySpawnRate === 0 && enemies.length < 10 * level) {
+            const numToSpawn = 5;
+            const startY = 30; 
+            const startX = 50 + Math.random() * (WIDTH - 100);
+
+            for(let i = 0; i < numToSpawn; i++) {
+                 // Mỗi cấp độ, gà sẽ có nhiều máu hơn và giá trị điểm cao hơn
+                const chickenHP = 1 + level; 
+                const chickenScore = 100 + level * 50;
+                enemies.push(new Chicken(startX + i * 40, startY, chickenHP, chickenScore));
+            }
+            
+            // Tăng độ khó theo cấp độ: Gà spawn nhanh hơn (giảm frame rate)
+            enemySpawnRate = Math.max(30, 120 - level * 10);
+        }
+        
+        // Chuyển cấp độ nếu hết gà
+        if (enemies.length === 0 && level < 5) {
+            levelUp();
+        }
+    }
+
+    function levelUp() {
+        level++;
+        // Tạm dừng vòng lặp game bằng cách chuyển trạng thái sang READY
+        currentState = GAME_STATE.READY; 
+        
+        // Xóa tất cả đạn và power-ups khi chuyển cấp
+        bullets = [];
+        enemyBullets = [];
+        powerUps = [];
+
+        // Spawn lứa gà mới
+        frames = 0; 
+        updateUI();
+        // showMessage sẽ đảm nhận việc resume game sau timeout
+        showMessage("CẤP ĐỘ " + level + "!", "CHÚC MỪNG!", 1500); // Hiển thị thông báo cấp độ
+    }
+    
+    function checkCollisions() {
+        // 1. Bullet vs Enemy (Đạn người chơi vs Gà)
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            const bullet = bullets[i];
+            
+            // Bỏ qua đạn của kẻ thù
+            if (bullet.isEnemy) continue; 
+            
+            let hit = false;
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                const enemy = enemies[j];
+
+                // Logic va chạm AABB chuẩn: Đạn (centered) vs Gà (centered)
+                if (bullet.x - bullet.width / 2 < enemy.x + enemy.width / 2 &&
+                    bullet.x + bullet.width / 2 > enemy.x - enemy.width / 2 &&
+                    bullet.y - bullet.height / 2 < enemy.y + enemy.height / 2 &&
+                    bullet.y + bullet.height / 2 > enemy.y + enemy.height / 2) 
+                {
+                    // Va chạm
+                    enemy.hp--;
+                    hit = true; 
+
+                    if (enemy.hp <= 0) {
+                        score += enemy.scoreValue;
+                        
+                        // Tỉ lệ rơi Power-up 25%
+                        if (Math.random() < 0.25) { 
+                            powerUps.push(new PowerUp(enemy.x, enemy.y));
+                        }
+                        
+                        enemies.splice(j, 1); // Xóa gà
+                    }
+                    updateUI();
+                    break; 
+                }
+            }
+            if(hit) {
+                 bullets.splice(i, 1); // Xóa đạn
+            }
+        }
+        
+        // 2. PowerUp vs Player (Vật phẩm vs Pháo)
+        for (let i = powerUps.length - 1; i >= 0; i--) {
+            const pu = powerUps[i];
+            
+            // Va chạm AABB: PowerUp (centered) vs Player Body (center X, top Y)
+            const playerLeft = player.x - player.width / 2;
+            const playerRight = player.x + player.width / 2;
+            const playerTop = player.y;
+            const playerBottom = player.y + player.height;
+
+            const puLeft = pu.x - pu.width / 2;
+            const puRight = pu.x + pu.width / 2;
+            const puTop = pu.y - pu.height / 2;
+            const puBottom = pu.y + pu.height / 2;
+
+            if (puRight > playerLeft &&
+                puLeft < playerRight &&
+                puBottom > playerTop &&
+                puTop < playerBottom) 
+            {
+                // Ăn được PowerUp
+                if (pu.type === 'MultiShot') {
+                    player.activatePowerUp();
+                }
+                powerUps.splice(i, 1); // Xóa vật phẩm
+                updateUI();
+            }
+        }
+
+        // 3. Enemy Bullet vs Player (Trứng gà vs Pháo)
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+            const egg = enemyBullets[i];
+            
+            if (player.invulnerable) continue; // Bỏ qua nếu đang miễn nhiễm
+            
+            // Egg (centered) vs Player Body (center X, top Y)
+            const playerLeft = player.x - player.width / 2;
+            const playerRight = player.x + player.width / 2;
+            const playerTop = player.y;
+            const playerBottom = player.y + player.height;
+
+            const eggLeft = egg.x - egg.width / 2;
+            const eggRight = egg.x + egg.width / 2;
+            const eggTop = egg.y - egg.height / 2;
+            const eggBottom = egg.y + egg.height / 2;
+            
+            if (eggRight > playerLeft &&
+                eggLeft < playerRight &&
+                eggBottom > playerTop &&
+                eggTop < playerBottom) 
+            {
+                // Va chạm
+                lives--;
+                enemyBullets.splice(i, 1); // Xóa trứng
+                
+                // Kích hoạt miễn nhiễm nếu còn mạng
+                if (lives > 0) {
+                    player.invulnerable = true;
+                    player.invulStartTime = Date.now();
+                }
+
+                updateUI();
+                
+                if (lives <= 0) {
+                    gameOver();
+                    break;
+                } 
+            }
+        }
+
+        // 4. Enemy crosses the defense line (Gà chạm đáy) 
+        const defenseLineY = HEIGHT - 70; // Phòng tuyến, ngay trên pháo
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+            const enemy = enemies[i];
+            
+            // Tính toán đúng mép dưới của gà (y + nửa chiều cao)
+            const chickenBottomY = enemy.y + enemy.height / 2; 
+
+            // Nếu gà vượt qua phòng tuyến
+            if (chickenBottomY > defenseLineY) {
+                 lives--; 
+                 enemies.splice(i, 1); // Loại bỏ con gà đã vượt qua
+                 
+                 // Kích hoạt miễn nhiễm nếu còn mạng
+                 if (lives > 0) {
+                    player.invulnerable = true;
+                    player.invulStartTime = Date.now();
+                 }
+                 
+                 updateUI();
+                 
+                 if (lives <= 0) {
+                    gameOver();
+                    break;
+                 } 
+            }
+        }
+    }
+
+    function updateGameObjects() {
+        // Cập nhật Player
+        player.move();
+        
+        // TỰ ĐỘNG BẮN (AUTO-FIRE)
+        player.fire(); 
+        
+        // Kiểm tra thời gian hết Power-up
+        if (player.bulletCount > 1 && Date.now() > player.powerUpEndTime) {
+            player.bulletCount = 1; // Reset về đường đạn cơ bản
+        }
+        
+        // Kiểm tra thời gian miễn nhiễm
+        if (player.invulnerable) {
+            if (Date.now() - player.invulStartTime > player.invulDuration) {
+                player.invulnerable = false;
+            }
+        }
+
+        // Cập nhật Đạn người chơi
+        for (let i = bullets.length - 1; i >= 0; i--) {
+            bullets[i].update();
+            if (bullets[i].isOffScreen()) {
+                bullets.splice(i, 1);
+            }
+        }
+
+        // Cập nhật Gà
+        enemies.forEach(chicken => chicken.update());
+
+        // Cập nhật Đạn Gà
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+            enemyBullets[i].update();
+            if (enemyBullets[i].isOffScreen()) {
+                enemyBullets.splice(i, 1);
+            }
+        }
+        
+        // Cập nhật Power-ups
+        for (let i = powerUps.length - 1; i >= 0; i--) {
+            powerUps[i].update();
+            if (powerUps[i].isOffScreen()) {
+                powerUps.splice(i, 1);
+            }
+        }
+    }
+
+    function drawGameObjects() {
+        // Vẽ Đạn người chơi
+        bullets.forEach(bullet => bullet.draw());
+        
+        // Vẽ Đạn Gà
+        enemyBullets.forEach(egg => egg.draw());
+
+        // Vẽ Power-ups
+        powerUps.forEach(pu => pu.draw());
+
+        // Vẽ Gà
+        enemies.forEach(chicken => chicken.draw());
+
+        // Vẽ Player
+        player.draw();
+    }
+
+    function updateUI() {
+        document.getElementById('scoreDisplay').textContent = score.toString().padStart(6, '0');
+        document.getElementById('livesDisplay').textContent = lives;
+        document.getElementById('levelDisplay').textContent = level;
+        
+        // Cập nhật hiển thị Power-up
+        const powerUpStatus = document.getElementById('powerupStatus');
+        if (player.bulletCount > 1) {
+            const timeLeft = Math.max(0, Math.ceil((player.powerUpEndTime - Date.now()) / 1000));
+            // Hiển thị số lượng đường đạn hiện tại
+            powerUpStatus.textContent = `SỨC MẠNH: X${player.bulletCount} (${timeLeft}S)`; 
+        } else {
+            powerUpStatus.textContent = '';
+        }
+    }
+    
+    // --- UTILITIES (Modal/Message) ---
+    
+    let messageTimeout;
+    
+    function showMessage(title, message, duration) {
+        const modal = document.getElementById('statusModal');
+        document.getElementById('modalTitle').textContent = title;
+        document.getElementById('modalMessage').innerHTML = message;
+        document.getElementById('startButton').classList.add('hidden'); // Ẩn nút BẮT ĐẦU
+        modal.classList.remove('hidden');
+
+        if (messageTimeout) clearTimeout(messageTimeout);
+        
+        if (duration) {
+            messageTimeout = setTimeout(() => {
+                modal.classList.add('hidden');
+                
+                // Nếu game đang ở trạng thái READY (do levelUp tạm dừng), thì RESUME
+                if (currentState === GAME_STATE.READY) { 
+                    if(lives > 0) {
+                       currentState = GAME_STATE.RUNNING;
+                       animate(); // Khởi động lại vòng lặp game
+                    }
+                }
+            }, duration);
+        }
+    }
+
+    // --- GAME STATE HANDLERS ---
+    
+    function resetGame() {
+        score = 0;
+        lives = 100; // Đã tăng từ 10 lên 100
+        level = 1;
+        bullets = [];
+        enemies = [];
+        enemyBullets = [];
+        powerUps = []; // Reset PowerUps
+        player.x = WIDTH / 2;
+        player.y = HEIGHT - 50;
+        frames = 0;
+        enemySpawnRate = 120;
+        lastPlayerFireTime = 0;
+        player.invulnerable = false; // Reset trạng thái miễn nhiễm
+        player.invulStartTime = 0;
+        // Reset Power-up về cơ bản
+        player.bulletCount = 1; 
+        player.powerUpEndTime = 0; 
+        updateUI();
+    }
+
+    function startGame() {
+        if (currentState !== GAME_STATE.RUNNING) {
+            // Chỉ reset game nếu đang ở trạng thái GAME_OVER hoặc là lần bắt đầu đầu tiên (READY và score = 0)
+            if (currentState === GAME_STATE.GAME_OVER || (currentState === GAME_STATE.READY && score === 0)) {
+                 resetGame();
+            }
+            currentState = GAME_STATE.RUNNING;
+            document.getElementById('statusModal').classList.add('hidden');
+            animate();
+        }
+    }
+
+    function gameOver() {
+        currentState = GAME_STATE.GAME_OVER;
+        // Dừng vòng lặp game bằng cách không gọi requestAnimationFrame nữa (nhờ guard clause trong animate)
+        
+        const finalScore = score;
+        const finalLevel = level;
+        
+        const modal = document.getElementById('statusModal');
+        document.getElementById('modalTitle').textContent = "GAME OVER";
+        document.getElementById('modalMessage').innerHTML = `
+            Bạn đã bị đội quân gà đánh bại! <br>
+            Điểm cuối cùng: <strong>${finalScore}</strong> <br>
+            Cấp độ đạt được: <strong>${finalLevel}</strong>
+        `;
+        
+        const startButton = document.getElementById('startButton');
+        startButton.textContent = "CHƠI LẠI";
+        startButton.onclick = startGame;
+        startButton.classList.remove('hidden');
+        
+        modal.classList.remove('hidden');
+    }
+
+    // --- MAIN GAME LOOP ---
+
+    let animationFrameId = null;
+
+    function animate() {
+        if (currentState !== GAME_STATE.RUNNING) return;
+
+        
+        // Cập nhật UI để đếm ngược Power-up và kiểm tra miễn nhiễm
+        updateUI(); 
+        
+        // Xóa canvas
+        ctx.fillStyle = '#010114';
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        
+        // 1. Cập nhật đối tượng
+        updateGameObjects();
+        
+        // 2. Xử lý va chạm
+        checkCollisions();
+        
+        // 3. Spawn Gà
+        spawnChickens();
+
+        // 4. Vẽ đối tượng
+        drawGameObjects();
+        
+        frames++;
+
+        animationFrameId = requestAnimationFrame(animate);
+    }
+
+    // --- INITIALIZATION ---
+    
+    // Thêm listener cho nút BẮT ĐẦU
+    document.getElementById('startButton').addEventListener('click', startGame);
+
+    // Bắt đầu game khi tải trang (ở trạng thái READY)
+    window.onload = function() {
+        // Điều chỉnh kích thước canvas cho màn hình nhỏ
+        const wrapper = document.querySelector('.game-wrapper');
+        // Vì nút bắn bị ẩn, chúng ta chỉ cần tính toán chiều cao của 1 UI panel
+        const uiHeight = document.querySelector('.ui-panel').offsetHeight * 2 + 10; 
+        
+        // Tìm và tính chiều cao của mobile controls (chỉ còn lại 2 nút)
+        const mobileControlsElement = document.querySelector('.mobile-controls');
+        const controlsHeight = mobileControlsElement ? mobileControlsElement.offsetHeight + 20 : 0;
+
+        const maxHeight = window.innerHeight - wrapper.offsetTop * 2 - controlsHeight - uiHeight;
+        
+        const maxWidth = wrapper.offsetWidth - 20; 
+        
+        const targetRatio = 650 / 600;
+        
+        let newWidth = Math.min(600, maxWidth);
+        let newHeight = newWidth * targetRatio;
+
+        if (newHeight > maxHeight) {
+            newHeight = maxHeight;
+            newWidth = newHeight / targetRatio;
+        }
+
+        // Cập nhật kích thước canvas (giữ tỉ lệ)
+        canvas.style.width = `${newWidth}px`;
+        canvas.style.height = `${newHeight}px`;
+
+        updateUI();
+    }
+</script>
+</body>
+</html>
